@@ -1,0 +1,44 @@
+name: Sync Upstream Prompt Gallery
+
+on:
+  schedule:
+    # 每天北京时间 04:00（UTC 20:00）自动同步上游最新图库
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check upstream availability
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api repos/lukaizj/prompt-gallery >/dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "上游仓库不可访问，自动保留本仓库现有完整备份。"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge upstream main into fork
+        if: steps.check.outputs.available == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          OUT="$(gh api -X POST "repos/${GITHUB_REPOSITORY}/merge-upstream" -f branch=main 2>&1)"
+          CODE=$?
+          set -e
+          echo "${OUT}"
+          if [ "${CODE}" -ne 0 ]; then
+            if echo "${OUT}" | grep -qiE "already up-to-date|not behind|409"; then
+              echo "本仓库已是最新。"
+              exit 0
+            fi
+            exit "${CODE}"
+          fi
