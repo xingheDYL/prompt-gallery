@@ -132,10 +132,7 @@ const compactCuratedRows = curatedWorks.map((w) => {
 
 // 2) 后台异步扩展包 site/works-opennana.json（URL 公共前缀表 + 字典压缩，不阻塞首屏）
 const URL_PREFIXES = [
-  'https://img.opennana.com/pthumbs/https://img.opennana.com/prompts/assets/',
-  'https://img.opennana.com/pthumbs/prompts/assets/',
-  'https://img.opennana.com/prompts/assets/',
-  'images/opennana/',
+  'https://lukaizj.github.io/prompt-gallery-media/t/',
 ];
 function packUrl(url) {
   const s = String(url || '');
@@ -154,7 +151,8 @@ const compactOpenRows = openWorks.map((w) => {
   const promptLen = promptStr.trim() ? promptStr.length : 0;
   const excerpt = promptLen ? promptStr.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
   const [ip, isuf] = packUrl(w.image);
-  const [tp, tsuf] = packUrl(w.thumb);
+  const sameThumb = w.thumb === w.image;
+  const [tp, tsuf] = sameThumb ? [null, null] : packUrl(w.thumb);
   const facetIdxs = computeFacetsFor(w, onFacetList, onFacetMap);
   const row = [
     String(w.id).replace(/^on-/, ''),
@@ -162,6 +160,8 @@ const compactOpenRows = openWorks.map((w) => {
     w.title || '',
     dictIndex(catList, catMap, w.category),
     dictIndex(onSubList, onSubMap, w.subcategory),
+    w.width || 0,
+    w.height || 0,
     ip,
     isuf,
     tp,
@@ -175,7 +175,7 @@ const compactOpenRows = openWorks.map((w) => {
     w.keywords || null,
     facetIdxs,
   ];
-  while (row.length > 11 && row[row.length - 1] === null) row.pop();
+  while (row.length > 13 && row[row.length - 1] === null) row.pop();
   return row;
 });
 
@@ -2231,28 +2231,30 @@ function loadOpenNanaExpansion(){
       for (; idx < end; idx++) {
         var x = r[idx];
         var id = 'on-' + x[0];
+        var imgUrl = expandUrl(x[7], x[8]);
+        var thumbUrl = x[10] == null ? imgUrl : expandUrl(x[9], x[10]);
         var o = {
           id: id,
           seq: x[1],
           title: x[2],
           category: c[x[3]] || '',
           subcategory: s[x[4]] || '',
-          width: 0,
-          height: 0,
-          image: expandUrl(x[5], x[6]),
-          thumb: expandUrl(x[7], x[8]),
-          hasPrompt: x[9] > 0,
-          promptLen: x[9],
-          promptShard: sh[x[10]] || '',
+          width: x[5] || 0,
+          height: x[6] || 0,
+          image: imgUrl,
+          thumb: thumbUrl,
+          hasPrompt: x[11] > 0,
+          promptLen: x[11],
+          promptShard: sh[x[12]] || '',
           source: 'opennana',
         };
-        if (x[11]) o.excerpt = x[11];
-        if (x[12] != null) o.model = m[x[12]];
-        if (x[13]) o.date = x[13];
-        if (x[14] != null) o.likes = x[14];
-        if (x[15]) o.keywords = x[15];
-        if (x[16]) {
-          var fi = x[16], fa = new Array(fi.length);
+        if (x[13]) o.excerpt = x[13];
+        if (x[14] != null) o.model = m[x[14]];
+        if (x[15]) o.date = x[15];
+        if (x[16] != null) o.likes = x[16];
+        if (x[17]) o.keywords = x[17];
+        if (x[18]) {
+          var fi = x[18], fa = new Array(fi.length);
           for (var k = 0; k < fi.length; k++) fa[k] = fk[fi[k]];
           o.facets = fa;
           o._tagSet = new Set(fa);
